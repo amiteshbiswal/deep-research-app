@@ -1,7 +1,4 @@
 from state.agent_state import AgentState
-from utils.retry_groq import (
-    safe_groq_invoke
-)
 import re
 
 from tools.filesystem.write_file_tool import write_file
@@ -40,25 +37,6 @@ def executor_node(state: AgentState):
         state["todos"],
         next_task.task
     )
-
-    prompt = f"""
-You are a research assistant working on a larger project.
-
-Project Goal:
-{state["user_request"]}
-
-Current Task:
-{next_task.task}
-
-Instructions:
-- Complete ONLY the current task.
-- Use the project goal as context.
-- Produce concise research notes.
-- Do not ask the user for more information.
-- Assume the project goal contains all necessary context.
-
-Research Notes:
-"""
 
     try:
 
@@ -121,15 +99,9 @@ FILE: {filename}
 
         else:
 
-            print(
-                "Executing directly..."
+            raise ValueError(
+                f"Unknown selected agent: {selected_agent}"
             )
-
-            response = safe_groq_invoke(
-                prompt
-            )
-
-            content = response.content
 
     except Exception as e:
         if (

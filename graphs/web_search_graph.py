@@ -6,10 +6,6 @@ from langgraph.graph import (
     END
 )
 
-from utils.retry_groq import (
-    safe_groq_invoke
-)
-
 from tools.tavily_search import (
     search_web
 )
@@ -67,36 +63,24 @@ def summarize_results_node(
     state: WebSearchState
 ):
 
-    prompt = f"""
-You are a research assistant.
-
+    notes = f"""
 Project Goal:
 {state['project_goal']}
 
 Current Task:
 {state['task']}
 
-Web Results:
+Research Notes:
+The following source-backed notes were collected
+from web search results. Use them as evidence for
+analysis and final report generation.
+
 {state['web_results']}
-
-Create concise research notes.
-
-Requirements:
-- Focus only on information relevant to the task.
-- Remove duplicate information.
-- Keep important facts, statistics, regulations,
-  trends, examples, and findings.
-- Produce clear research notes that can be used
-  later by an analysis agent or report writer.
 """
-
-    response = safe_groq_invoke(
-        prompt
-    )
 
     return {
         "research_notes":
-        response.content
+        notes.strip()
     }
 
 

@@ -7,6 +7,28 @@ from utils.retry_groq import (
 )
 
 
+gemini_available = True
+
+
+def is_quota_error(
+    error: Exception
+) -> bool:
+
+    error_text = str(error).lower()
+
+    return (
+        "quota" in error_text
+        or
+        "resource_exhausted" in error_text
+        or
+        "resource exhausted" in error_text
+        or
+        "too many requests" in error_text
+        or
+        "429" in error_text
+    )
+
+
 def should_retry(error: Exception) -> bool:
     """
     Determine whether an LLM error
@@ -38,6 +60,22 @@ def safe_llm_invoke(
     delay: int = 5
 ):
 
+    global gemini_available
+
+    if not gemini_available:
+
+        print(
+            "\nGemini quota is marked unavailable."
+        )
+
+        print(
+            "Using Groq directly..."
+        )
+
+        return safe_groq_invoke(
+            prompt
+        )
+
     last_error = None
 
     for attempt in range(max_retries):
@@ -50,14 +88,11 @@ def safe_llm_invoke(
 
             last_error = e
 
-            error_text = str(e).lower()
-
-            # Gemini quota exhausted
-            if (
-                "quota" in error_text
-                or
-                "resource_exhausted" in error_text
+            if is_quota_error(
+                e
             ):
+
+                gemini_available = False
 
                 print(
                     "\nGemini quota exhausted."

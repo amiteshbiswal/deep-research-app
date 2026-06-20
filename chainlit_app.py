@@ -1,3 +1,4 @@
+import asyncio
 import traceback
 
 import chainlit as cl
@@ -5,6 +6,100 @@ import chainlit as cl
 from graphs.planner_graph import (
     planner_graph
 )
+
+
+NODE_PROGRESS = {
+    "planner": "Planning research tasks...",
+    "reflection": "Checking research coverage and gaps...",
+    "replanner": "Creating follow-up tasks for missing gaps...",
+    "synthesizer": "Writing the final report...",
+    "judge": "Evaluating report quality...",
+}
+
+
+STREAM_DONE = object()
+
+
+def next_stream_update(
+    stream
+):
+
+    return next(
+        stream,
+        STREAM_DONE
+    )
+
+
+def task_progress(
+    state: dict
+) -> str:
+
+    todos = state.get(
+        "todos",
+        []
+    )
+
+    if not todos:
+        return ""
+
+    completed = sum(
+        1
+        for todo in todos
+        if todo.status in {
+            "completed",
+            "failed"
+        }
+    )
+
+    total = len(
+        todos
+    )
+
+    current_task = state.get(
+        "current_task"
+    )
+
+    if current_task:
+        return (
+            f"Completed task {completed}/{total}: "
+            f"{current_task}"
+        )
+
+    return (
+        f"Research tasks ready: {total}"
+    )
+
+
+def progress_message(
+    node_name: str,
+    state: dict
+) -> str:
+
+    if node_name in {
+        "planner",
+        "executor",
+        "replanner",
+    }:
+        return task_progress(
+            state
+        )
+
+    if node_name == "reflection":
+        decision = state.get(
+            "reflection_decision",
+            ""
+        )
+
+        if decision:
+            return (
+                "Checked research coverage. "
+                f"Decision: {decision}"
+            )
+
+    return NODE_PROGRESS.get(
+        node_name,
+        ""
+    )
 
 
 @cl.on_chat_start
@@ -72,9 +167,44 @@ async def main(message: cl.Message):
 
         print("\n=== BEFORE GRAPH INVOCATION ===")
 
-        result = planner_graph.invoke(
-            initial_state
+        result = initial_state.copy()
+
+        stream = planner_graph.stream(
+            initial_state,
+            stream_mode="updates"
         )
+
+        while True:
+
+            update = await asyncio.to_thread(
+                next_stream_update,
+                stream
+            )
+
+            if update is STREAM_DONE:
+                break
+
+            for node_name, node_update in update.items():
+
+                if isinstance(
+                    node_update,
+                    dict
+                ):
+
+                    result.update(
+                        node_update
+                    )
+
+                message_text = progress_message(
+                    node_name,
+                    result
+                )
+
+                if message_text:
+
+                    status.content = message_text
+
+                    await status.update()
 
         print("\n=== AFTER GRAPH INVOCATION ===")
 
@@ -115,6 +245,24 @@ async def main(message: cl.Message):
         print(
             f"\n=== RUNTIME ERROR CAUGHT === {e}"
         )
+
+        if (
+            str(e)
+            ==
+            "ALL_LLM_PROVIDERS_EXHAUSTED"
+        ):
+
+            status.content = (
+                "Research paused because all free LLM providers "
+                "are currently out of quota.\n\n"
+                "Gemini quota was exhausted, and Groq also returned "
+                "a rate-limit/quota error. Please wait for the free "
+                "quota window to reset, then try again."
+            )
+
+            await status.update()
+
+            return
 
         try:
             await status.remove()
