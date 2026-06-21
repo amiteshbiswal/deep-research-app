@@ -1,11 +1,13 @@
 import asyncio
 import traceback
+import re
 
 import chainlit as cl
 
 from graphs.planner_graph import (
     planner_graph
 )
+from graphs.router_llm import choose_agent
 
 
 NODE_PROGRESS = {
@@ -174,6 +176,9 @@ async def main(message: cl.Message):
             stream_mode="updates"
         )
 
+        workflow_step = cl.Step(name="🤖 ACE Research Pipeline")
+        await workflow_step.send()
+
         while True:
 
             update = await asyncio.to_thread(
@@ -195,6 +200,96 @@ async def main(message: cl.Message):
                         node_update
                     )
 
+                # Dynamically create visual steps for each active node
+                if node_name == "planner":
+                    planner_step = cl.Step(
+                        name="📋 Planning Research Tasks",
+                        parent_id=workflow_step.id
+                    )
+                    await planner_step.send()
+                    
+                    tasks_list = "\n".join([f"- [ ] {todo.task}" for todo in result.get("todos", [])])
+                    planner_step.output = f"Generated research plan:\n\n{tasks_list}"
+                    await planner_step.update()
+
+                elif node_name == "executor":
+                    task_name = node_update.get("current_task")
+                    if task_name:
+                        completed = sum(
+                            1
+                            for todo in result.get("todos", [])
+                            if todo.status in {"completed", "failed"}
+                        )
+                        total = len(result.get("todos", []))
+                        
+                        selected_agent = choose_agent(result.get("user_request"), task_name)
+                        agent_icon = "🔍" if selected_agent == "WEB_SEARCH_AGENT" else "📊"
+                        
+                        task_step = cl.Step(
+                            name=f"{agent_icon} Task {completed}/{total}: {task_name}",
+                            parent_id=workflow_step.id
+                        )
+                        await task_step.send()
+                        
+                        filename = task_name.lower()
+                        filename = re.sub(r"[^a-z0-9\s]", "", filename)
+                        filename = "_".join(filename.split()[:5]) + ".md"
+                        file_content = result.get("files", {}).get(filename, "No notes generated.")
+                        
+                        task_step.output = (
+                            f"**Assigned Agent**: `{selected_agent}`\n"
+                            f"**Output File**: `{filename}`\n\n"
+                            f"### 📝 Research Notes\n"
+                            f"{file_content}"
+                        )
+                        await task_step.update()
+
+                elif node_name == "reflection":
+                    decision = result.get("reflection_decision")
+                    reason = result.get("reflection_reason")
+                    
+                    decision_icon = "✅" if decision == "YES" else "❌"
+                    
+                    reflection_step = cl.Step(
+                        name=f"⚖️ Reflection Decision: {decision_icon} {decision}",
+                        parent_id=workflow_step.id
+                    )
+                    await reflection_step.send()
+                    
+                    reflection_step.output = f"### 🧐 Analysis Coverage Evaluation\n\n{reason}"
+                    await reflection_step.update()
+
+                elif node_name == "replanner":
+                    new_todos = [todo.task for todo in result.get("todos", [])[7:]]
+                    
+                    replanner_step = cl.Step(
+                        name="🔄 Re-planning Follow-up Tasks",
+                        parent_id=workflow_step.id
+                    )
+                    await replanner_step.send()
+                    
+                    tasks_list = "\n".join([f"- [ ] {task}" for task in new_todos])
+                    replanner_step.output = f"Reflection determined information was insufficient. Generated 5 new follow-up tasks:\n\n{tasks_list}"
+                    await replanner_step.update()
+
+                elif node_name == "synthesizer":
+                    synthesizer_step = cl.Step(
+                        name="✍️ Synthesizing Final Report",
+                        parent_id=workflow_step.id
+                    )
+                    await synthesizer_step.send()
+                    synthesizer_step.output = "Compiling all research notes and writing the final report..."
+                    await synthesizer_step.update()
+
+                elif node_name == "judge":
+                    judge_step = cl.Step(
+                        name="🎓 Evaluating Report Quality",
+                        parent_id=workflow_step.id
+                    )
+                    await judge_step.send()
+                    judge_step.output = "Running final evaluator on report completeness, accuracy, and clarity..."
+                    await judge_step.update()
+
                 message_text = progress_message(
                     node_name,
                     result
@@ -206,13 +301,8 @@ async def main(message: cl.Message):
 
                     await status.update()
 
-        print("\n=== AFTER GRAPH INVOCATION ===")
-
-        status.content = (
-            "⚖️ Evaluating report quality..."
-        )
-
-        await status.update()
+        workflow_step.output = "ACE Autonomous Research Workflow completed successfully!"
+        await workflow_step.update()
 
         final_report = result.get(
             "final_report",

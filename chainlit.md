@@ -1,14 +1,28 @@
-# Welcome to Chainlit! 🚀🤖
+# 🚀 Autonomous Cognitive Engine (ACE)
 
-Hi there, Developer! 👋 We're excited to have you on board. Chainlit is a powerful tool designed to help you prototype, debug and share applications built on top of LLMs.
+Welcome to **ACE**, an advanced multi-agent autonomous research and analysis system. ACE takes a single, complex user topic and systematically drafts a research plan, gathers intelligence from the live web, reflects on information depth, refines its findings, compiles a structured report, and runs a quality assessment scorecard.
 
-## Useful Links 🔗
+---
 
-- **Documentation:** Get started with our comprehensive [Chainlit Documentation](https://docs.chainlit.io) 📚
-- **Discord Community:** Join our friendly [Chainlit Discord](https://discord.gg/k73SQ3FyUh) to ask questions, share your projects, and connect with other developers! 💬
+### 🌟 Key Capabilities
 
-We can't wait to see what you create with Chainlit! Happy coding! 💻😊
+* 📋 **Multi-Task Planning**: Automatically breaks down complex goals into a checklist of distinct research and analytical tasks.
+* 🔍 **Smart Web Research**: Leverages **Tavily Search** to execute targeted queries, crawling top pages and pulling source-backed text.
+* 📊 **Deep Analysis Node**: Collates all gathered notes and uses semantic reasoning to detect trends, patterns, opportunities, and risks.
+* ⚖️ **Self-Reflection & Re-planning**: Critically inspects the research depth. If gaps or missing regions are found, it generates and executes follow-up tasks.
+* 📄 **Professional Reporting**: Summarizes all notes into a cohesive markdown document complete with an Executive Summary, Key Findings, Analysis, Outlook, and Conclusions.
+* 🛡️ **Fail-Safe LLM Pipeline**: Features automatic, hot-swappable fallback routing between Google Gemini and Groq if quotas are exhausted.
 
-## Welcome screen
+---
 
-To modify the welcome screen, edit the `chainlit.md` file at the root of your project. If you do not want a welcome screen, just leave this file empty.
+### 💡 Example Prompts to Get Started
+
+Click or copy any of the following examples and paste them into the input box below:
+
+* > "Generate a comprehensive report on global AI regulations in healthcare across the United States, European Union, India, China, and Japan."
+* > "Compare the architectural differences, state management approaches, and target use cases between LangGraph, LlamaIndex Workflows, and CrewAI."
+* > "Analyze the current state of solid-state battery technology, key market competitors (QuantumScape, Toyota, Samsung SDI), and technical bottlenecks."
+
+---
+
+*Powered by LangGraph, Gemini 2.5, and Llama 3.3. Built for deep autonomous analysis.*
