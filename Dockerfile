@@ -19,4 +19,5 @@ COPY . .
 EXPOSE 7860
 
 # Run Chainlit using the synced virtual environment
-CMD ["uv", "run", "chainlit", "run", "chainlit_app.py", "--host", "0.0.0.0", "--port", "7860"]
+CMD ["uv", "run", "chainlit", "run", "chainlit_app.py", "--host", "0.0.0.0", "--port", "7860", "--headless"]
+
