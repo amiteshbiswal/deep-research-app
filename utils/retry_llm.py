@@ -1,9 +1,16 @@
 import time
 
-from config.llm import llm
+from config.llm import (
+    create_gemini_llm,
+    llm
+)
 
 from utils.retry_groq import (
     safe_groq_invoke
+)
+
+from utils.session_llm_keys import (
+    get_session_gemini_api_key
 )
 
 
@@ -62,7 +69,20 @@ def safe_llm_invoke(
 
     global gemini_available
 
-    if not gemini_available:
+    session_api_key = get_session_gemini_api_key()
+    active_llm = (
+        create_gemini_llm(
+            session_api_key
+        )
+        if session_api_key
+        else llm
+    )
+    can_use_gemini = (
+        bool(session_api_key)
+        or gemini_available
+    )
+
+    if not can_use_gemini:
 
         print(
             "\nGemini quota is marked unavailable."
@@ -82,7 +102,7 @@ def safe_llm_invoke(
 
         try:
 
-            return llm.invoke(prompt)
+            return active_llm.invoke(prompt)
 
         except Exception as e:
 
@@ -92,7 +112,8 @@ def safe_llm_invoke(
                 e
             ):
 
-                gemini_available = False
+                if not session_api_key:
+                    gemini_available = False
 
                 print(
                     "\nGemini quota exhausted."

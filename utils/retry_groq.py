@@ -1,6 +1,13 @@
 import time
 
-from config.groq_llm import groq_llm
+from config.groq_llm import (
+    create_groq_llm,
+    groq_llm
+)
+
+from utils.session_llm_keys import (
+    get_session_groq_api_key
+)
 
 
 def should_retry(error: Exception) -> bool:
@@ -35,12 +42,20 @@ def safe_groq_invoke(
 ):
 
     last_error = None
+    session_api_key = get_session_groq_api_key()
+    active_groq_llm = (
+        create_groq_llm(
+            session_api_key
+        )
+        if session_api_key
+        else groq_llm
+    )
 
     for attempt in range(max_retries):
 
         try:
 
-            return groq_llm.invoke(prompt)
+            return active_groq_llm.invoke(prompt)
 
         except Exception as e:
 
